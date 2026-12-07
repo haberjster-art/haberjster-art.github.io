@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "secrets": {
+      "$gid": {
+        ".read": false,
+        ".write": "auth != null && !data.exists() && newData.isString() && newData.val().length >= 16"
+      }
+    },
+    "admins": {
+      "$gid": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && root.child('secrets').child($gid).exists()",
+          ".validate": "newData.val() === root.child('secrets').child($gid).val()"
+        }
+      }
+    },
+    "groups": {
+      "$gid": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((!data.exists() && newData.child('meta').child('creator').val() === auth.uid) || (root.child('secrets').child($gid).exists() && root.child('admins').child($gid).child(auth.uid).val() === root.child('secrets').child($gid).val()))",
+        "members": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30"
+          }
+        },
+        "bets": {
+          "$eid": {
+            "$uid": {
+              "$bid": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('groups').child($gid).child('members').child(auth.uid).exists() && root.child('groups').child($gid).child('events').child($eid).child('status').val() === 'open' && (!root.child('groups').child($gid).child('events').child($eid).child('closesAt').exists() || now < root.child('groups').child($gid).child('events').child($eid).child('closesAt').val())",
+                ".validate": "newData.hasChildren(['option', 'amount', 'odds']) && newData.child('option').isString() && newData.child('amount').isNumber() && newData.child('amount').val() >= 1 && newData.child('amount').val() <= 100000000 && newData.child('odds').val() === root.child('groups').child($gid).child('events').child($eid).child('options').child(newData.child('option').val()).child('odds').val()"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
